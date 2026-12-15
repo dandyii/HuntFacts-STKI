@@ -1,0 +1,5 @@
+# Opsional: pasang hanya saat membangun atau menjalankan pencarian dense.
+# Versi torch dan sentence-transformers belum terpasang di venv saat ini,
+# sehingga belum dapat dipatok tanpa mengarang versi.
+torch
+sentence-transformers

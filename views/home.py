@@ -3,13 +3,22 @@ from pathlib import Path
 
 from ui.components import render_home_preview
 from ui.navigation import build_pages, render_navigation
-from ui.runtime import EXAMPLES, ROOT, load_engine
+from ui.runtime import EXAMPLES, ROOT, load_engine, search_with_fallback
 
 
 engine = load_engine()
+if engine is None:
+    st.stop()
 render_navigation(build_pages(Path(ROOT)), "Beranda")
 preview_query = EXAMPLES[1]
-_, preview_rows = engine.search(preview_query, method="bm25", top_k=3, weights=(1.0, 0.0))
+preview_outcome = search_with_fallback(
+    engine,
+    preview_query,
+    method="bm25",
+    top_k=3,
+    weights=(1.0, 0.0),
+    reduce_k=None,
+)
 
 st.markdown(
     """
@@ -33,7 +42,10 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-render_home_preview(engine, preview_query, preview_rows)
+if preview_outcome.error:
+    st.error(preview_outcome.error)
+else:
+    render_home_preview(engine, preview_query, preview_outcome.rows)
 
 st.markdown('<h2 class="hf-section-title">Cara mulai</h2>', unsafe_allow_html=True)
 cols = st.columns(3)

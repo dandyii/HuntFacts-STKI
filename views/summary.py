@@ -6,6 +6,8 @@ from ui.runtime import ROOT, load_engine
 
 
 engine = load_engine()
+if engine is None:
+    st.stop()
 docs = engine.docs
 render_navigation(build_pages(Path(ROOT)), "Ringkasan")
 st.markdown(

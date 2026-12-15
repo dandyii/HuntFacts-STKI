@@ -11,10 +11,12 @@ from ui.components import (
     render_technical_details,
 )
 from ui.navigation import build_pages, render_navigation
-from ui.runtime import EXAMPLES, ROOT, load_engine
+from ui.runtime import EXAMPLES, ROOT, load_engine, search_with_fallback, validate_query
 
 
 engine = load_engine()
+if engine is None:
+    st.stop()
 docs = engine.docs
 render_navigation(build_pages(Path(ROOT)), "Cari klarifikasi")
 
@@ -54,8 +56,16 @@ with clear_col:
 
 render_disclaimer()
 with st.expander("Pengaturan lanjutan"):
-    method_label = st.radio("Metode ranking", ["BM25", "TF-IDF + Cosine"], index=0)
-    method = "bm25" if method_label == "BM25" else "tfidf"
+    method_label = st.radio(
+        "Metode ranking",
+        ["BM25", "TF-IDF + Cosine", "Hybrid (BM25 + BGE-M3)"],
+        index=0,
+    )
+    method = {
+        "BM25": "bm25",
+        "TF-IDF + Cosine": "tfidf",
+        "Hybrid (BM25 + BGE-M3)": "hybrid",
+    }[method_label]
     top_k = st.slider("Jumlah hasil", 5, 10, 10)
     w_title = st.slider(
         "Bobot judul", 0.0, 3.0, 0.0, 0.5,
@@ -68,21 +78,33 @@ with st.expander("Pengaturan lanjutan"):
     reduce_k = st.slider("Jumlah kata kunci", 3, 30, 10) if use_reduce else None
 
 if search_clicked:
-    if not query.strip():
-        st.warning("Tempel dulu pesan yang ingin dicari.")
-    elif len(query) > 5000:
-        st.warning("Pesan terlalu panjang. Maksimal 5.000 karakter. Persingkat lalu coba lagi.")
+    validation_error = validate_query(query)
+    if validation_error:
+        st.warning(validation_error)
     else:
         started = time.perf_counter()
         article_count = f"{len(engine.docs):,}".replace(",", ".")
         with st.spinner(f"Mencari di {article_count} artikel klarifikasi"):
-            terms, rows = engine.search(
-                query, method=method, top_k=top_k, weights=(1.0, w_title), reduce_k=reduce_k
+            outcome = search_with_fallback(
+                engine,
+                query,
+                method=method,
+                top_k=top_k,
+                weights=(1.0, w_title),
+                reduce_k=reduce_k,
             )
-        st.session_state.search_result = {
-            "query": query, "terms": terms, "rows": rows,
-            "method": method_label, "elapsed": time.perf_counter() - started,
-        }
+        if outcome.error:
+            st.error(outcome.error)
+        else:
+            if outcome.notice:
+                st.info(outcome.notice)
+            st.session_state.search_result = {
+                "query": query,
+                "terms": outcome.terms,
+                "rows": outcome.rows,
+                "method": method_label,
+                "elapsed": time.perf_counter() - started,
+            }
 
 result = st.session_state.search_result
 if result:

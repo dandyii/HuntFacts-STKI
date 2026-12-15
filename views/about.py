@@ -6,6 +6,8 @@ from ui.runtime import ROOT, load_engine
 
 
 engine = load_engine()
+if engine is None:
+    st.stop()
 render_navigation(build_pages(Path(ROOT)), "Tentang aplikasi")
 st.markdown(
     '<section class="hf-page-ribbon"><h1>Tentang aplikasi</h1>'
